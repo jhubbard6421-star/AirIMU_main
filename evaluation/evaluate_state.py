@@ -26,8 +26,10 @@ if __name__ == '__main__':
     parser.add_argument("--seqlen", type=int, default="200", help="the length of the integration sequence")
     parser.add_argument("--dataconf", type=str, default="configs/datasets/BaselineEuroc/Euroc_1000.conf", help="the configuration of the dataset")
     parser.add_argument("--savedir",type=str,default = "./result/loss_result",help = "the save diretory for the evaluation results")
-    parser.add_argument("--usegtrot", action="store_true", help="Use ground truth rotation for gravity compensation")
+    parser.add_argument("--usegtrot", dest="usegtrot", action="store_true", help="Use ground truth rotation for gravity compensation")
+    parser.add_argument("--no-usegtrot", dest="usegtrot", action="store_false", help="Do not use ground truth rotation for gravity compensation")
     parser.add_argument("--mask", action="store_true", help="Mask the segments if needed")
+    parser.set_defaults(usegtrot=True)
     
     args = parser.parse_args(); 
     print(("\n"*3) + str(args) + ("\n"*3))
@@ -86,7 +88,7 @@ if __name__ == '__main__':
                 dataset_inf = SeqInfDataset(data_conf.data_root, data_name, inference_state, device = args.device, name = data_conf.name,duration=args.seqlen, step_size=args.seqlen, drop_last=False, conf = dataset_conf)
                 infloader = Data.DataLoader(dataset=dataset_inf, batch_size=1, 
                                             collate_fn=imu_seq_collate, 
-                                            shuffle=False, drop_last=True)
+                                            shuffle=False, drop_last=False)
 
                 integrator_infstate = pp.module.IMUPreintegrator(
                     init['pos'], init['rot'], init['vel'], gravity = gravity,
@@ -170,9 +172,10 @@ if __name__ == '__main__':
                 print("rot_err: ", relative_infstate['rot_dist'].mean())
                 print("vel_err: ", relative_infstate['vel_dist'].mean())
                 
-                visualize_state_error(data_name,outstate,infstate,save_folder=folder,mask=mask,file_name="inte_error_compare.png")
-                visualize_state_error(data_name,relative_outstate,relative_infstate,mask=select_mask,save_folder=folder)
+                visualize_state_error(data_name,outstate,infstate,save_folder=folder,mask=mask,file_name="global_error_compare.png")
+                visualize_state_error(data_name,relative_outstate,relative_infstate,mask=select_mask,save_folder=folder,file_name="relative_error_compare.png")
                 visualize_trajectory(data_name, folder, outstate, infstate)
+                print("[INFO] Saved global trajectory/error from continuous integration and relative error from per-segment GT re-init.")
             visualize_rotations(data_name,outstate['orientations_gt'][0],outstate['orientations'][0],infstate['orientations'][0],save_folder=folder)
             
         file_path = os.path.join(folder, "loss_result.json")
